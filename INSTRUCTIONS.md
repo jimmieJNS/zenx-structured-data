@@ -1,66 +1,54 @@
-# zenX Structured Data — Instructions
-
-Version v1.0.0 · Requires Zen Cart 2.2.0, 2.2.1 or 2.2.2 · Author: zenX
+# zenX Structured Data — Instructions (v1.0.0)
 
 ## What it does
 
-Schema.org JSON-LD structured data for search engines: Product with Offer, BreadcrumbList, Organization, LocalBusiness, FAQPage, product Review/AggregateRating, and WebSite SearchAction. Settings live at **Tools > Structured Data**.
-
-## Requirements
-
-Zen Cart 2.2.x only. No other plugin required. It adds invisible JSON-LD to pages; it does not change how pages look.
+Schema.org JSON-LD in the page head: Product with Offer, BreadcrumbList, Organization, LocalBusiness, FAQPage, product Review/AggregateRating, and WebSite SearchAction. Optional product columns (`products_barcode`, `map_enabled`/`map_price`) are used only if present.
 
 ## Install
 
-1. In your Zen Cart admin, go to **Modules > Plugin Manager**.
-2. If the plugin is already listed, skip to step 4. Otherwise, upload the
-   plugin folder (`JnsStructuredData`) into your store's
-   `zc_plugins/` directory, keeping the version folder inside it
-   (`zc_plugins/JnsStructuredData/v1.0.0/`).
-3. In **Modules > Plugin Manager**, find the plugin in the list and click
-   **Install**. The installer creates the tables and settings it needs.
-4. If your admin profile does not see the new menu item, go to
-   **Admin > Admins > Admin Profiles**, edit your profile, and tick the
-   new page.
-5. Test on a copy of your store first if you can, and take a backup
-   (files + database) before installing any plugin.
+1. Back up your store files and database.
+2. Unzip the package and copy the `JnsStructuredData` folder into your store so the plugin files sit at exactly `zc_plugins/JnsStructuredData/v1.0.0/` (i.e. `zc_plugins/JnsStructuredData/v1.0.0/manifest.php` must exist). Do not copy the `admin/` or `catalog/` folders into your store root — encapsulated plugins load from `zc_plugins/` only.
+3. In Zen Cart admin go to **Modules > Plugin Manager**, find **zenX Structured Data** (v1.0.0), and click **Install**, then make sure it shows as enabled/installed.
+4. Grant the plugin's admin page (if any) to other admin profiles under Admin Access if needed; the superuser profile is granted automatically.
+
+## Configure / use
+
+Tools > Structured Data: per-schema toggles and business details (name blank = store name, address, phone, email, logo, sameAs URLs, area served, price range, opening hours, geo, FAQ items/pages, zero-quantity availability, price-valid days, review limit). Keys are `JNS_SD_*` (29 keys, hidden group `zenX Structured Data`); business fields default blank/generic — fill in your own.
+
+## Upgrade
+
+1. Back up files and database.
+2. Copy the new version folder alongside the old one (`zc_plugins/JnsStructuredData/<new-version>/`), then in **Modules > Plugin Manager** install/upgrade to the new version. Do not uninstall first — uninstalling removes settings (see below).
+3. After Plugin Manager shows the new version installed, the old version folder may be deleted.
+4. Reinstalling this same version (v1.0.0): replace the files in `zc_plugins/JnsStructuredData/v1.0.0/` and re-run Install in Plugin Manager if prompted; existing data and settings are preserved (installers are idempotent and never overwrite existing configuration values).
 
 ## Uninstall
 
-Go to **Modules > Plugin Manager**, select the plugin and click
-**Uninstall**. Uninstalling removes the plugin's files from the store
-and its admin pages. Check the plugin's own notes below for anything
-it stores in the database that uninstalling does or does not remove.
+In **Modules > Plugin Manager**, click **Uninstall** for zenX Structured Data, then optionally delete the `zc_plugins/JnsStructuredData/v1.0.0/` folder. No core files were edited, so nothing else needs reverting.
 
-## Configure
+### Data retained on uninstall
 
-Settings live at **Tools > Structured Data** (configuration keys start with `JNS_SD_`):
-- **Structured Data Enabled** (default on), and one on/off switch per schema type: Product + Offer, BreadcrumbList, Organization, LocalBusiness, FAQPage, Review / AggregateRating, WebSite SearchAction.
-- **Business Schema Type** — default `LocalBusiness`.
-- **Business Name** — blank means your store name.
-- **Street Address, City, State / Region, Postal Code, Country Code** (default US).
-- **Business Phone, Business Email, Logo URL** (absolute or site-relative).
-- **sameAs Profile URLs** — one per line (your social profiles).
-- **Area Served** — one per line.
-- **Price Range** — for example `$$`.
-- **Opening Hours** — schema format, one per line.
-- **Geo Latitude / Geo Longitude**.
-- **FAQ Items** — `Question | Answer`, one per line.
+No plugin tables. The `zenX Structured Data` configuration group remains; all `JNS_SD_*` keys and the admin page registration are removed.
 
-## How to use it
+## Purge (delete retained data permanently)
 
-1. Fill in your business details on **Tools > Structured Data** and save.
-2. View a product page, view the page source, and check the JSON-LD block is present and correct.
-3. Use Google's Rich Results Test on a product page to confirm Google reads it.
+Only do this after uninstalling, with a fresh database backup. In the SQL below replace `<DB_PREFIX>` with your store's table prefix from `includes/configure.php` (`DB_PREFIX`, often empty — then just remove the placeholder).
 
-Day to day: update it when your address, hours or phone number change, and when you add FAQs.
+```sql
+DELETE FROM `<DB_PREFIX>configuration` WHERE configuration_key LIKE 'JNS_SD_%';
+DELETE FROM `<DB_PREFIX>configuration_group` WHERE configuration_group_title = 'zenX Structured Data';
+```
+
+Also remove any leftover admin-page rows if present: `DELETE FROM `<DB_PREFIX>admin_pages` WHERE page_key LIKE 'toolsJns%';` — only for this plugin's page key, and only if you are sure no other zenX plugin uses it.
+
+## External services
+
+None. JSON-LD is generated locally; `schema.org` URLs in the output are vocabulary identifiers, not network calls. Logo/sameAs URLs you enter are referenced in markup only.
 
 ## Notes and conflicts
 
-Fill in only information that is true for your store. Wrong opening hours or an old phone number in structured data will be shown in search results.
-## Tested on a clean store
+No core files are edited; output hooks `NOTIFY_HTML_HEAD_END`.
 
-Test-installed Dec 11, 2026 on a fresh Zen Cart 2.2.2 store with only the demo catalog. The Product schema query originally selected `products_barcode` and the Numinix MAP columns (`map_enabled`, `map_price`) unconditionally, which crashed every product page on a stock store. Fixed: those columns are only selected when they exist, with harmless stand-ins otherwise. Verified: Product JSON-LD renders on product pages with the demo catalog.
+## License
 
----
-*zenX plugin for Zen Cart. Install on a test copy of your store first, and keep a backup.*
+GPL-2.0 — see LICENSE.

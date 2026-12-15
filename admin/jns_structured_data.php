@@ -10,7 +10,7 @@ function jns_sd_values(): array
     global $db;
     $values = [];
     $rows = $db->Execute("SELECT configuration_key, configuration_value FROM " . TABLE_CONFIGURATION
-        . " WHERE configuration_group_id = 906");
+        . " WHERE configuration_group_title = 'zenX Structured Data' LIMIT 1");
     while (!$rows->EOF) {
         $values[$rows->fields['configuration_key']] = (string)$rows->fields['configuration_value'];
         $rows->MoveNext();
@@ -28,7 +28,7 @@ function jns_sd_save(string $key, string $value): void
             . " (configuration_title, configuration_key, configuration_value, configuration_description,"
             . " configuration_group_id, sort_order, date_added) VALUES ('" . zen_db_input($key) . "', '"
             . zen_db_input($key) . "', '" . zen_db_input($value)
-            . "', 'Managed on Tools > Structured Data.', 906, 10, NOW())");
+            . "', 'Managed on Tools > Structured Data.', (SELECT configuration_group_id FROM " . TABLE_CONFIGURATION_GROUP . " WHERE configuration_group_title = 'zenX Structured Data' LIMIT 1), 10, NOW())");
     } else {
         $db->Execute("UPDATE " . TABLE_CONFIGURATION . " SET configuration_value = '"
             . zen_db_input($value) . "' WHERE configuration_key = '" . zen_db_input($key) . "'");

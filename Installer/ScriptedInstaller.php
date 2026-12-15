@@ -43,30 +43,43 @@ class ScriptedInstaller extends ScriptedInstallBase
     protected function executeInstall()
     {
         global $db;
-        // Hidden configuration group 906; settings live in Tools > Structured Data.
+        // Resolve the configuration group by title so a preferred id already
+        // used by another plugin on a vanilla store is never hijacked.
+        $groupId = 0;
         $check = $db->Execute("SELECT configuration_group_id FROM " . TABLE_CONFIGURATION_GROUP
-            . " WHERE configuration_group_id = 906");
-        if ($check->EOF) {
-            $db->Execute("INSERT INTO " . TABLE_CONFIGURATION_GROUP
-                . " (configuration_group_id, configuration_group_title, configuration_group_description, sort_order, visible)"
-                . " VALUES (906, 'zenX Structured Data', 'Schema.org JSON-LD settings (Tools > Structured Data)', 906, 0)");
+            . " WHERE configuration_group_title = 'zenX Structured Data' LIMIT 1");
+        if (!$check->EOF) {
+            $groupId = (int)$check->fields['configuration_group_id'];
         } else {
-            $db->Execute("UPDATE " . TABLE_CONFIGURATION_GROUP
-                . " SET visible = 0 WHERE configuration_group_id = 906");
+            $idCheck = $db->Execute("SELECT configuration_group_id FROM " . TABLE_CONFIGURATION_GROUP
+                . " WHERE configuration_group_id = 906 LIMIT 1");
+            if ($idCheck->EOF) {
+                $db->Execute("INSERT INTO " . TABLE_CONFIGURATION_GROUP
+                    . " (configuration_group_id, configuration_group_title, configuration_group_description, sort_order, visible)"
+                    . " VALUES (906, 'zenX Structured Data', 'Schema.org JSON-LD settings (Tools > Structured Data)', 906, 0)");
+                $groupId = 906;
+            } else {
+                $db->Execute("INSERT INTO " . TABLE_CONFIGURATION_GROUP
+                    . " (configuration_group_title, configuration_group_description, sort_order, visible)"
+                    . " VALUES ('zenX Structured Data', 'Schema.org JSON-LD settings (Tools > Structured Data)', 906, 0)");
+                $groupId = (int)$db->Insert_ID();
+            }
         }
+        $db->Execute("UPDATE " . TABLE_CONFIGURATION_GROUP . " SET visible = 0 WHERE configuration_group_id = " . $groupId);
         $sort = 10;
         foreach (self::settingDefs() as $key => [$title, $default]) {
             $this->addConfigurationKey($key, [
                 'configuration_title' => $title,
                 'configuration_value' => $default,
                 'configuration_description' => 'Managed on Tools > Structured Data.',
-                'configuration_group_id' => 906,
+                'configuration_group_id' => $groupId,
                 'sort_order' => $sort++,
             ]);
         }
         zen_deregister_admin_pages(['toolsJnsStructuredData']);
         zen_register_admin_page('toolsJnsStructuredData', 'BOX_TOOLS_JNS_STRUCTURED_DATA',
             'FILENAME_JNS_STRUCTURED_DATA', '', 'tools', 'Y', 21);
+        $db->Execute("INSERT IGNORE INTO " . TABLE_ADMIN_PAGES_TO_PROFILES . " (profile_id, page_key) VALUES (1, 'toolsJnsStructuredData')");
         $db->Execute("INSERT IGNORE INTO " . TABLE_ADMIN_PAGES_TO_PROFILES
             . " (profile_id, page_key) SELECT DISTINCT profile_id, 'toolsJnsStructuredData'"
             . " FROM " . TABLE_ADMIN_PAGES_TO_PROFILES
