@@ -1,4 +1,5 @@
 <?php
+/** @license GNU General Public License v2.0 (GPL-2.0) — see LICENSE */
 /**
  * zenX Structured Data: builds schema.org JSON-LD for the current page.
  *
@@ -8,11 +9,18 @@
  * come from approved store reviews, FAQ from admin-entered lines, and
  * Call-for-Price / MAP-hidden prices are never exposed.
  */
-class JnsStructuredDataManager
+class ZenxStructuredDataManager
 {
     public static function setting(string $key, string $default = ''): string
     {
-        return defined($key) ? (string)constant($key) : $default;
+        if (defined($key)) return (string)constant($key);
+        // Dual-read: pre-rename stores keep the legacy JNS_ configuration
+        // key (settings/data preserved); fresh installs use ZENX_.
+        if (strpos($key, 'ZENX_') === 0) {
+            $legacy = 'JNS_' . substr($key, 5);
+            if (defined($legacy)) return (string)constant($legacy);
+        }
+        return $default;
     }
 
     public static function enabled(string $key): bool
@@ -22,7 +30,7 @@ class JnsStructuredDataManager
 
     public static function render(): string
     {
-        if (!self::enabled('JNS_SD_ENABLED')) {
+        if (!self::enabled('ZENX_SD_ENABLED')) {
             return '';
         }
         $page = (string)($_GET['main_page'] ?? 'index');
@@ -34,13 +42,13 @@ class JnsStructuredDataManager
         $isContact = $page === 'contact_us';
 
         if ($isHome || $isContact) {
-            if (self::enabled('JNS_SD_ORGANIZATION')) {
+            if (self::enabled('ZENX_SD_ORGANIZATION')) {
                 $graph[] = self::organization();
             }
-            if (self::enabled('JNS_SD_LOCAL_BUSINESS')) {
+            if (self::enabled('ZENX_SD_LOCAL_BUSINESS')) {
                 $graph[] = self::localBusiness();
             }
-            if ($isHome && self::enabled('JNS_SD_WEBSITE_SEARCH')) {
+            if ($isHome && self::enabled('ZENX_SD_WEBSITE_SEARCH')) {
                 $graph[] = self::webSite();
             }
         }
@@ -48,10 +56,10 @@ class JnsStructuredDataManager
         if ($page === 'product_info' && !empty($_GET['products_id'])) {
             $product = self::product((int)$_GET['products_id']);
             if ($product !== null) {
-                if (self::enabled('JNS_SD_PRODUCT')) {
+                if (self::enabled('ZENX_SD_PRODUCT')) {
                     $graph[] = $product['schema'];
                 }
-                if (self::enabled('JNS_SD_BREADCRUMB')) {
+                if (self::enabled('ZENX_SD_BREADCRUMB')) {
                     $crumbs = self::breadcrumb($product['category_id'], $product['name'], $product['url']);
                     if ($crumbs !== null) {
                         $graph[] = $crumbs;
@@ -59,7 +67,7 @@ class JnsStructuredDataManager
                 }
             }
         } elseif ($page === 'index' && !empty($_GET['cPath'])) {
-            if (self::enabled('JNS_SD_BREADCRUMB')) {
+            if (self::enabled('ZENX_SD_BREADCRUMB')) {
                 $parts = explode('_', (string)$_GET['cPath']);
                 $crumbs = self::breadcrumb((int)end($parts));
                 if ($crumbs !== null) {
@@ -67,7 +75,7 @@ class JnsStructuredDataManager
                 }
             }
         } elseif ($page === 'index' && !empty($_GET['manufacturers_id'])) {
-            if (self::enabled('JNS_SD_BREADCRUMB')) {
+            if (self::enabled('ZENX_SD_BREADCRUMB')) {
                 $crumbs = self::manufacturerBreadcrumb((int)$_GET['manufacturers_id']);
                 if ($crumbs !== null) {
                     $graph[] = $crumbs;
@@ -75,8 +83,8 @@ class JnsStructuredDataManager
             }
         }
 
-        if (self::enabled('JNS_SD_FAQ')) {
-            $faqPages = array_filter(array_map('trim', explode(',', self::setting('JNS_SD_FAQ_PAGES', 'index,contact_us'))));
+        if (self::enabled('ZENX_SD_FAQ')) {
+            $faqPages = array_filter(array_map('trim', explode(',', self::setting('ZENX_SD_FAQ_PAGES', 'index,contact_us'))));
             if (in_array($page, $faqPages, true) && ($page !== 'index' || $isHome)) {
                 $faq = self::faq();
                 if ($faq !== null) {
@@ -105,7 +113,7 @@ class JnsStructuredDataManager
 
     public static function businessName(): string
     {
-        $name = trim(self::setting('JNS_SD_BUSINESS_NAME'));
+        $name = trim(self::setting('ZENX_SD_BUSINESS_NAME'));
         if ($name === '') {
             $name = defined('STORE_NAME') ? (string)STORE_NAME : '';
             $name = trim((string)preg_replace('/\s*\((STAGING|TEST|DEV)\)\s*$/i', '', $name));
@@ -140,8 +148,8 @@ class JnsStructuredDataManager
 
     protected static function address(): ?array
     {
-        $street = trim(self::setting('JNS_SD_STREET'));
-        $city = trim(self::setting('JNS_SD_CITY'));
+        $street = trim(self::setting('ZENX_SD_STREET'));
+        $city = trim(self::setting('ZENX_SD_CITY'));
         if ($street === '' && $city === '') {
             return null;
         }
@@ -152,13 +160,13 @@ class JnsStructuredDataManager
         if ($city !== '') {
             $address['addressLocality'] = $city;
         }
-        if (trim(self::setting('JNS_SD_REGION')) !== '') {
-            $address['addressRegion'] = trim(self::setting('JNS_SD_REGION'));
+        if (trim(self::setting('ZENX_SD_REGION')) !== '') {
+            $address['addressRegion'] = trim(self::setting('ZENX_SD_REGION'));
         }
-        if (trim(self::setting('JNS_SD_POSTAL')) !== '') {
-            $address['postalCode'] = trim(self::setting('JNS_SD_POSTAL'));
+        if (trim(self::setting('ZENX_SD_POSTAL')) !== '') {
+            $address['postalCode'] = trim(self::setting('ZENX_SD_POSTAL'));
         }
-        $address['addressCountry'] = trim(self::setting('JNS_SD_COUNTRY', 'US')) ?: 'US';
+        $address['addressCountry'] = trim(self::setting('ZENX_SD_COUNTRY', 'US')) ?: 'US';
         return $address;
     }
 
@@ -170,16 +178,16 @@ class JnsStructuredDataManager
             'name' => self::businessName(),
             'url' => self::homeUrl(),
         ];
-        $logo = self::absoluteUrl(self::setting('JNS_SD_LOGO_URL'));
+        $logo = self::absoluteUrl(self::setting('ZENX_SD_LOGO_URL'));
         if ($logo !== '') {
             $org['logo'] = $logo;
         }
-        $sameAs = self::lines('JNS_SD_SAME_AS');
+        $sameAs = self::lines('ZENX_SD_SAME_AS');
         if ($sameAs !== []) {
             $org['sameAs'] = $sameAs;
         }
-        $phone = trim(self::setting('JNS_SD_PHONE'));
-        $email = trim(self::setting('JNS_SD_EMAIL'));
+        $phone = trim(self::setting('ZENX_SD_PHONE'));
+        $email = trim(self::setting('ZENX_SD_EMAIL'));
         if ($phone !== '' || $email !== '') {
             $contact = ['@type' => 'ContactPoint', 'contactType' => 'customer service'];
             if ($phone !== '') {
@@ -199,7 +207,7 @@ class JnsStructuredDataManager
 
     protected static function localBusiness(): array
     {
-        $type = trim(self::setting('JNS_SD_BUSINESS_TYPE', 'LocalBusiness'));
+        $type = trim(self::setting('ZENX_SD_BUSINESS_TYPE', 'LocalBusiness'));
         $allowed = ['LocalBusiness', 'Store', 'HomeAndConstructionBusiness', 'HardwareStore',
             'FurnitureStore', 'GeneralContractor', 'ProfessionalService'];
         if (!in_array($type, $allowed, true)) {
@@ -212,38 +220,38 @@ class JnsStructuredDataManager
             'url' => self::homeUrl(),
             'parentOrganization' => ['@id' => self::homeUrl() . '#organization'],
         ];
-        $logo = self::absoluteUrl(self::setting('JNS_SD_LOGO_URL'));
+        $logo = self::absoluteUrl(self::setting('ZENX_SD_LOGO_URL'));
         if ($logo !== '') {
             $biz['logo'] = $logo;
             $biz['image'] = $logo;
         }
-        if (trim(self::setting('JNS_SD_PHONE')) !== '') {
-            $biz['telephone'] = trim(self::setting('JNS_SD_PHONE'));
+        if (trim(self::setting('ZENX_SD_PHONE')) !== '') {
+            $biz['telephone'] = trim(self::setting('ZENX_SD_PHONE'));
         }
-        if (trim(self::setting('JNS_SD_EMAIL')) !== '') {
-            $biz['email'] = trim(self::setting('JNS_SD_EMAIL'));
+        if (trim(self::setting('ZENX_SD_EMAIL')) !== '') {
+            $biz['email'] = trim(self::setting('ZENX_SD_EMAIL'));
         }
         $address = self::address();
         if ($address !== null) {
             $biz['address'] = $address;
         }
-        $lat = trim(self::setting('JNS_SD_GEO_LAT'));
-        $lng = trim(self::setting('JNS_SD_GEO_LNG'));
+        $lat = trim(self::setting('ZENX_SD_GEO_LAT'));
+        $lng = trim(self::setting('ZENX_SD_GEO_LNG'));
         if (is_numeric($lat) && is_numeric($lng)) {
             $biz['geo'] = ['@type' => 'GeoCoordinates', 'latitude' => (float)$lat, 'longitude' => (float)$lng];
         }
-        $hours = self::lines('JNS_SD_OPENING_HOURS');
+        $hours = self::lines('ZENX_SD_OPENING_HOURS');
         if ($hours !== []) {
             $biz['openingHours'] = $hours;
         }
-        if (trim(self::setting('JNS_SD_PRICE_RANGE')) !== '') {
-            $biz['priceRange'] = trim(self::setting('JNS_SD_PRICE_RANGE'));
+        if (trim(self::setting('ZENX_SD_PRICE_RANGE')) !== '') {
+            $biz['priceRange'] = trim(self::setting('ZENX_SD_PRICE_RANGE'));
         }
-        $areas = self::lines('JNS_SD_AREA_SERVED');
+        $areas = self::lines('ZENX_SD_AREA_SERVED');
         if ($areas !== []) {
             $biz['areaServed'] = $areas;
         }
-        $sameAs = self::lines('JNS_SD_SAME_AS');
+        $sameAs = self::lines('ZENX_SD_SAME_AS');
         if ($sameAs !== []) {
             $biz['sameAs'] = $sameAs;
         }
@@ -274,7 +282,7 @@ class JnsStructuredDataManager
     protected static function faq(): ?array
     {
         $items = [];
-        foreach (self::lines('JNS_SD_FAQ_ITEMS') as $line) {
+        foreach (self::lines('ZENX_SD_FAQ_ITEMS') as $line) {
             $parts = explode('|', $line, 2);
             if (count($parts) !== 2) {
                 continue;
@@ -389,28 +397,28 @@ class JnsStructuredDataManager
         return $text;
     }
 
+    private static function productColumn(string $column, string $alias, string $default): string
+    {
+        global $db;
+        static $cache = [];
+        if (!isset($cache[$column])) {
+            $r = $db->Execute("SHOW COLUMNS FROM " . TABLE_PRODUCTS . " LIKE '" . zen_db_input($column) . "'");
+            $cache[$column] = !$r->EOF;
+        }
+        return $cache[$column] ? 'p.' . $column : $default . ' AS ' . $alias;
+    }
+
     protected static function product(int $productsId): ?array
     {
         global $db;
         $languageId = (int)($_SESSION['languages_id'] ?? 1);
-        // products_barcode and the Numinix MAP columns only exist on stores
-        // that have them; select stand-ins when they are absent.
-        $hasColumn = static function (string $column) use ($db): bool {
-            static $cache = [];
-            if (!array_key_exists($column, $cache)) {
-                $cache[$column] = $db->Execute(
-                    "SHOW COLUMNS FROM " . TABLE_PRODUCTS . " LIKE '" . $column . "'"
-                )->RecordCount() > 0;
-            }
-            return $cache[$column];
-        };
-        $barcodeCol = $hasColumn('products_barcode') ? 'p.products_barcode' : "'' AS products_barcode";
-        $mapCols = $hasColumn('map_enabled') && $hasColumn('map_price')
-            ? 'p.map_enabled, p.map_price' : '0 AS map_enabled, NULL AS map_price';
         $row = $db->Execute(
-            "SELECT p.products_model, p.products_mpn, " . $barcodeCol . ", p.products_image,"
+            "SELECT p.products_model, " . self::productColumn('products_mpn', 'products_mpn', "''")
+            . ", " . self::productColumn('products_barcode', 'products_barcode', "''") . ", p.products_image,"
             . " p.products_price, p.products_quantity, p.master_categories_id,"
-            . " p.product_is_call, p.product_is_free, " . $mapCols . ","
+            . " p.product_is_call, p.product_is_free, "
+            . self::productColumn('map_enabled', 'map_enabled', '0') . ", "
+            . self::productColumn('map_price', 'map_price', '0') . ","
             . " pd.products_name, pd.products_description, m.manufacturers_name,"
             . " s.specials_new_products_price, s.expires_date AS special_expires"
             . " FROM " . TABLE_PRODUCTS . " p"
@@ -467,14 +475,14 @@ class JnsStructuredDataManager
         $isCall = (int)($f['product_is_call'] ?? 0) === 1;
         $mapEnabled = (int)($f['map_enabled'] ?? 0) === 1;
         $price = null;
+        $priceEnd = null;
         if (!$isCall) {
             if ($mapEnabled) {
                 $price = (float)($f['map_price'] ?? 0) > 0 ? (float)$f['map_price'] : null;
-            } elseif (isset($f['specials_new_products_price']) && $f['specials_new_products_price'] !== null
-                && (float)$f['specials_new_products_price'] > 0) {
-                $price = (float)$f['specials_new_products_price'];
             } else {
-                $price = (float)($f['products_price'] ?? 0);
+                // Specials-table price and/or SaleMaker category-sale price,
+                // matching what the storefront displays.
+                [$price, $priceEnd] = self::effectivePrice($f);
             }
         }
         if ($price !== null && $price > 0) {
@@ -491,18 +499,14 @@ class JnsStructuredDataManager
                 'itemCondition' => 'https://schema.org/NewCondition',
                 'seller' => ['@id' => self::homeUrl() . '#organization'],
             ];
-            $validDays = max(1, min(365, (int)self::setting('JNS_SD_PRICE_VALID_DAYS', '30')));
-            $validUntil = null;
-            if (!empty($f['special_expires']) && strpos((string)$f['special_expires'], '0001') !== 0) {
-                $validUntil = date('Y-m-d', strtotime((string)$f['special_expires']));
-            } else {
-                $validUntil = date('Y-m-d', strtotime('+' . $validDays . ' days'));
-            }
-            $offer['priceValidUntil'] = $validUntil;
+            $validDays = max(1, min(365, (int)self::setting('ZENX_SD_PRICE_VALID_DAYS', '30')));
+            $offer['priceValidUntil'] = $priceEnd !== null
+                ? $priceEnd
+                : date('Y-m-d', strtotime('+' . $validDays . ' days'));
             $schema['offers'] = $offer;
         }
 
-        if (self::enabled('JNS_SD_REVIEW')) {
+        if (self::enabled('ZENX_SD_REVIEW')) {
             $reviews = self::reviews($productsId, $languageId);
             if ($reviews !== null) {
                 $schema['aggregateRating'] = $reviews['aggregate'];
@@ -515,9 +519,105 @@ class JnsStructuredDataManager
         return ['schema' => $schema, 'name' => $name, 'url' => $url, 'category_id' => $categoryId];
     }
 
+    /**
+     * Storefront display price for the Offer: specials-table price and/or
+     * SaleMaker category-sale price, with the same deduction-type /
+     * specials-condition logic as core zen_get_products_special_price().
+     * Returns [price, governingEndDate|null]; the end date (Y-m-d) is when
+     * the governing cut stops, for priceValidUntil. Only a real cut below
+     * the base price replaces it, matching the template display.
+     */
+    protected static function effectivePrice(array $f): array
+    {
+        global $db;
+        $price = (float)($f['products_price'] ?? 0);
+        $special = isset($f['specials_new_products_price']) && $f['specials_new_products_price'] !== null
+            && (float)$f['specials_new_products_price'] > 0
+            ? (float)$f['specials_new_products_price'] : null;
+        $specialEnd = (!empty($f['special_expires']) && strpos((string)$f['special_expires'], '0001') !== 0)
+            ? date('Y-m-d', strtotime((string)$f['special_expires'])) : null;
+
+        // Gift vouchers never take a sale deduction (core rule).
+        if (strpos((string)($f['products_model'] ?? ''), 'GIFT') === 0) {
+            return ($special !== null && $special < $price) ? [$special, $specialEnd] : [$price, null];
+        }
+
+        $sale = null;
+        $categoryId = (int)($f['master_categories_id'] ?? 0);
+        if ($categoryId > 0 && defined('TABLE_SALEMAKER_SALES') && isset($db)) {
+            // Matching mirrors core zen_get_sale_for_category_and_price().
+            $result = $db->Execute(
+                "SELECT sale_specials_condition, sale_deduction_value, sale_deduction_type, sale_date_end"
+                . " FROM " . TABLE_SALEMAKER_SALES
+                . " WHERE sale_categories_all LIKE '%," . $categoryId . ",%'"
+                . " AND sale_status = 1"
+                . " AND (sale_date_start <= now() OR sale_date_start <= '0001-01-01')"
+                . " AND (sale_date_end >= now() OR sale_date_end <= '0001-01-01')"
+                . " AND (sale_pricerange_from <= '" . $price . "' OR sale_pricerange_from = 0)"
+                . " AND (sale_pricerange_to >= '" . $price . "' OR sale_pricerange_to = 0)",
+                1, true, 1800
+            );
+            if (!$result->EOF && $result->fields) {
+                $sale = $result->fields;
+            }
+        }
+        if ($sale === null) {
+            return ($special !== null && $special < $price) ? [$special, $specialEnd] : [$price, null];
+        }
+
+        $tmp = $special !== null ? $special : $price;
+        switch ((int)$sale['sale_deduction_type']) {
+            case 0: // amount off
+                $saleProduct = $price - (float)$sale['sale_deduction_value'];
+                $saleSpecial = $tmp - (float)$sale['sale_deduction_value'];
+                break;
+            case 1: // percent off
+                $saleProduct = $price - ($price * (float)$sale['sale_deduction_value'] / 100);
+                $saleSpecial = $tmp - ($tmp * (float)$sale['sale_deduction_value'] / 100);
+                break;
+            case 2: // new price
+                $saleProduct = (float)$sale['sale_deduction_value'];
+                $saleSpecial = (float)$sale['sale_deduction_value'];
+                break;
+            default:
+                return ($special !== null && $special < $price) ? [$special, $specialEnd] : [$price, null];
+        }
+        if ($saleProduct < 0) {
+            $saleProduct = 0;
+        }
+        if ($saleSpecial < 0) {
+            $saleSpecial = 0;
+        }
+        $saleEnd = (!empty($sale['sale_date_end']) && strpos((string)$sale['sale_date_end'], '0001') !== 0)
+            ? date('Y-m-d', strtotime((string)$sale['sale_date_end'])) : null;
+
+        if ($special === null) {
+            $effective = $saleProduct;
+            $end = $saleEnd;
+        } else {
+            switch ((int)$sale['sale_specials_condition']) {
+                case 0: // sale replaces the special
+                    $effective = $saleProduct;
+                    $end = $saleEnd;
+                    break;
+                case 2: // deduction applied to the special; nearest end governs
+                    $effective = $saleSpecial;
+                    $ends = array_filter([$specialEnd, $saleEnd]);
+                    $end = $ends ? min($ends) : null;
+                    break;
+                case 1: // no sale when a special exists
+                default:
+                    $effective = $special;
+                    $end = $specialEnd;
+                    break;
+            }
+        }
+        return ($effective < $price) ? [$effective, $end] : [$price, null];
+    }
+
     protected static function qty0Availability(): string
     {
-        $value = trim(self::setting('JNS_SD_QTY0_AVAILABILITY', 'InStock'));
+        $value = trim(self::setting('ZENX_SD_QTY0_AVAILABILITY', 'InStock'));
         return in_array($value, ['InStock', 'OutOfStock', 'PreOrder', 'BackOrder'], true) ? $value : 'InStock';
     }
 
@@ -534,7 +634,7 @@ class JnsStructuredDataManager
         if ($agg->EOF || (int)$agg->fields['cnt'] < 1) {
             return null;
         }
-        $limit = max(1, min(20, (int)self::setting('JNS_SD_REVIEW_LIMIT', '5')));
+        $limit = max(1, min(20, (int)self::setting('ZENX_SD_REVIEW_LIMIT', '5')));
         $rows = $db->Execute(
             "SELECT r.customers_name, r.reviews_rating, r.date_added, rd.reviews_text"
             . " FROM " . TABLE_REVIEWS . " r"
