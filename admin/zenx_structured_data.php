@@ -1,4 +1,5 @@
 <?php
+if (!defined('IS_ADMIN_FLAG') && !is_file('includes/application_top.php')) { die('Illegal Access'); }
 /** @license GNU General Public License v2.0 (GPL-2.0) — see LICENSE */
 /** Tools > Structured Data: zenX schema.org JSON-LD settings. */
 require 'includes/application_top.php';
@@ -161,7 +162,7 @@ html[data-theme="dark"] .zxsd .zxsd-tab.active,body.dark .zxsd .zxsd-tab.active{
 <body>
 <?php require DIR_WS_INCLUDES . 'header.php'; ?>
 <div class="container-fluid zxsd" id="zxsdWrap">
-<h1>zenX Structured Data (Schema.org JSON-LD) <span class="zxsd-badge">v1.0.4</span></h1>
+<h1>zenX Structured Data (Schema.org JSON-LD) <span class="zxsd-badge">v1.0.5</span></h1>
 <div class="zxsd-badges">
 <span class="zxsd-badge <?php echo $masterOn ? 'on' : 'off'; ?>">Structured data <?php echo $masterOn ? 'ON' : 'off'; ?></span>
 <span class="zxsd-badge <?php echo $typesOn > 0 ? 'on' : 'off'; ?>">Schema types on: <?php echo (int)$typesOn; ?> of 7</span>

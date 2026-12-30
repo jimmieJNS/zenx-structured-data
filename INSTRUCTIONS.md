@@ -2,7 +2,7 @@
 
 ## Install
 1. Copy `ZenxStructuredData` into `zc_plugins/` so the plugin lives at
-   `zc_plugins/ZenxStructuredData/v1.0.4/`.
+   `zc_plugins/ZenxStructuredData/v1.0.5/`.
 2. Admin > Modules > Plugin Manager > install **zenX Structured Data**.
 3. Admin > Tools > zenX Structured Data: turn each schema type on/off
    and fill in your business name/type/address/phone/email/logo,
@@ -43,3 +43,9 @@ them, so the schema identifier joins words with hyphens
 Manifest `zcVersions` completed to all nine claimed releases (2.0.0-2.2.3)
 and `minZcVersion` added. No settings or data changes; upgrade via Plugin
 Manager as usual and delete the old version folder afterwards.
+
+
+## v1.0.5 (2026-12-30)
+
+- Direct-access guards: opening a plugin PHP file by its web address now shows "Illegal Access" instead of a server error.
+- Uninstall now removes the plugin's Configuration section once its settings are deleted (a shared section is kept while another plugin still uses it), so no empty section is left behind.
