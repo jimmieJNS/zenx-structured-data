@@ -161,7 +161,7 @@ html[data-theme="dark"] .zxsd .zxsd-tab.active,body.dark .zxsd .zxsd-tab.active{
 <body>
 <?php require DIR_WS_INCLUDES . 'header.php'; ?>
 <div class="container-fluid zxsd" id="zxsdWrap">
-<h1>zenX Structured Data (Schema.org JSON-LD) <span class="zxsd-badge">v1.0.2</span></h1>
+<h1>zenX Structured Data (Schema.org JSON-LD) <span class="zxsd-badge">v1.0.4</span></h1>
 <div class="zxsd-badges">
 <span class="zxsd-badge <?php echo $masterOn ? 'on' : 'off'; ?>">Structured data <?php echo $masterOn ? 'ON' : 'off'; ?></span>
 <span class="zxsd-badge <?php echo $typesOn > 0 ? 'on' : 'off'; ?>">Schema types on: <?php echo (int)$typesOn; ?> of 7</span>

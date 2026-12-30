@@ -1,6 +1,6 @@
 # zenX Structured Data
 
-Schema.org JSON-LD for Zen Cart 2.2.x, injected in the page head via the
+Schema.org JSON-LD for Zen Cart 2.0.0-2.2.3, injected in the page head via the
 `NOTIFY_HTML_HEAD_END` observer. No core or template files are modified.
 
 ## What it emits
@@ -30,3 +30,18 @@ Opening hours use schema.org format, one range per line, e.g.
 
 Settings are `ZENX_SD_*` on fresh installs; pre-rename `JNS_SD_*`
 rows are dual-read and preserved.
+
+## v1.0.3 (2026-12-23)
+
+Compatibility widened to Zen Cart 2.0.0-2.2.3 (PHP 8.0+). Installer configuration key writes/deletes now fall back to direct DB writes on 2.0.0. No settings or data changes; upgrade via Plugin Manager as usual and delete the old version folder afterwards.
+
+## v1.0.4 (2026-12-26)
+
+Product schema `sku`/`mpn` identifiers no longer contain whitespace.
+Google Merchant listings reject a `sku` with spaces (Search Console:
+"Invalid value in field \"sku\""), and model numbers legitimately contain
+them, so the schema identifier joins words with hyphens
+(`ECO 399-4G` becomes `ECO-399-4G`). Stored model/MPN data is unchanged.
+Manifest `zcVersions` completed to all nine claimed releases (2.0.0-2.2.3)
+and `minZcVersion` added. No settings or data changes; upgrade via Plugin
+Manager as usual and delete the old version folder afterwards.

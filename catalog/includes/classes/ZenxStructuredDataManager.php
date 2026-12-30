@@ -387,6 +387,20 @@ class ZenxStructuredDataManager
 
     // ---------- product ----------
 
+    /**
+     * Identifier for schema sku/mpn: Google requires no whitespace in sku
+     * and recommends ASCII. Whitespace runs become a single hyphen and
+     * control characters are dropped; everything else is preserved so the
+     * identifier still reads as the model number.
+     */
+    public static function cleanIdentifier(string $value): string
+    {
+        $value = html_entity_decode(trim($value), ENT_QUOTES, 'UTF-8');
+        $value = (string)preg_replace('/[\x00-\x1F\x7F]/u', '', $value);
+        $value = (string)preg_replace('/\s+/u', '-', $value);
+        return trim($value, '-');
+    }
+
     public static function cleanText(string $text, int $max = 5000): string
     {
         $text = html_entity_decode(strip_tags($text), ENT_QUOTES, 'UTF-8');
@@ -450,11 +464,17 @@ class ZenxStructuredDataManager
         if (!empty($f['products_image'])) {
             $schema['image'] = self::absoluteUrl('images/' . ltrim((string)$f['products_image'], '/'));
         }
-        if (trim((string)($f['products_model'] ?? '')) !== '') {
-            $schema['sku'] = trim((string)$f['products_model']);
+        // Google Merchant listings reject a sku containing whitespace
+        // ("Invalid value in field \"sku\""); model numbers legitimately
+        // contain spaces (e.g. "ECO 399-4G"), so the schema identifier
+        // joins words with hyphens. Stored model/MPN data is untouched.
+        $sku = self::cleanIdentifier((string)($f['products_model'] ?? ''));
+        if ($sku !== '') {
+            $schema['sku'] = $sku;
         }
-        if (trim((string)($f['products_mpn'] ?? '')) !== '') {
-            $schema['mpn'] = trim((string)$f['products_mpn']);
+        $mpn = self::cleanIdentifier((string)($f['products_mpn'] ?? ''));
+        if ($mpn !== '') {
+            $schema['mpn'] = $mpn;
         }
         $barcode = preg_replace('/\D/', '', (string)($f['products_barcode'] ?? ''));
         if (in_array(strlen($barcode), [8, 12, 13, 14], true)) {

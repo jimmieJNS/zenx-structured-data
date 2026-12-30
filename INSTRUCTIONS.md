@@ -2,7 +2,7 @@
 
 ## Install
 1. Copy `ZenxStructuredData` into `zc_plugins/` so the plugin lives at
-   `zc_plugins/ZenxStructuredData/v1.0.2/`.
+   `zc_plugins/ZenxStructuredData/v1.0.4/`.
 2. Admin > Modules > Plugin Manager > install **zenX Structured Data**.
 3. Admin > Tools > zenX Structured Data: turn each schema type on/off
    and fill in your business name/type/address/phone/email/logo,
@@ -28,3 +28,18 @@ tables to purge.
 
 ## License
 GPL-2.0 — see LICENSE.
+
+## v1.0.3 (2026-12-23)
+
+Compatibility widened to Zen Cart 2.0.0-2.2.3 (PHP 8.0+). Installer configuration key writes/deletes now fall back to direct DB writes on 2.0.0. No settings or data changes; upgrade via Plugin Manager as usual and delete the old version folder afterwards.
+
+## v1.0.4 (2026-12-26)
+
+Product schema `sku`/`mpn` identifiers no longer contain whitespace.
+Google Merchant listings reject a `sku` with spaces (Search Console:
+"Invalid value in field \"sku\""), and model numbers legitimately contain
+them, so the schema identifier joins words with hyphens
+(`ECO 399-4G` becomes `ECO-399-4G`). Stored model/MPN data is unchanged.
+Manifest `zcVersions` completed to all nine claimed releases (2.0.0-2.2.3)
+and `minZcVersion` added. No settings or data changes; upgrade via Plugin
+Manager as usual and delete the old version folder afterwards.
