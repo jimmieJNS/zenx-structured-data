@@ -4,8 +4,8 @@ if (!defined('IS_ADMIN_FLAG') && PHP_SAPI !== 'cli') { die('Illegal Access'); }
 /**
  * zenX Structured Data: builds schema.org JSON-LD for the current page.
  *
- * Emits Product+Offer, BreadcrumbList, Organization, LocalBusiness,
- * FAQPage, Review/AggregateRating and WebSite SearchAction, each behind
+ * Emits Product+Offer, VideoObject, BreadcrumbList, Organization,
+ * LocalBusiness, FAQPage, Review/AggregateRating and WebSite SearchAction, each behind
  * its own Tools > Structured Data toggle. Nothing is invented: reviews
  * come from approved store reviews, FAQ from admin-entered lines, and
  * Call-for-Price / MAP-hidden prices are never exposed.
@@ -59,6 +59,11 @@ class ZenxStructuredDataManager
             if ($product !== null) {
                 if (self::enabled('ZENX_SD_PRODUCT')) {
                     $graph[] = $product['schema'];
+                }
+                if (self::enabled('ZENX_SD_VIDEO')) {
+                    foreach (self::productVideos((int)$_GET['products_id'], $product) as $video) {
+                        $graph[] = $video;
+                    }
                 }
                 if (self::enabled('ZENX_SD_BREADCRUMB')) {
                     $crumbs = self::breadcrumb($product['category_id'], $product['name'], $product['url']);
@@ -537,7 +542,242 @@ class ZenxStructuredDataManager
             }
         }
 
-        return ['schema' => $schema, 'name' => $name, 'url' => $url, 'category_id' => $categoryId];
+        return [
+            'schema' => $schema,
+            'name' => $name,
+            'description' => $description,
+            'image' => $schema['image'] ?? '',
+            'url' => $url,
+            'category_id' => $categoryId,
+        ];
+    }
+
+
+    // ---------- product videos ----------
+
+    /**
+     * VideoObject markup for enabled zenX Product Videos rows. The video
+     * plugin/table and every optional column are guarded, so Structured
+     * Data works unchanged on stores without product videos. Titles and
+     * descriptions fall back only to the product's own stored name and
+     * description; dates/durations are emitted only when stored.
+     */
+    protected static function productVideos(int $productsId, array $product): array
+    {
+        global $db;
+        if (!isset($db) || $productsId <= 0) {
+            return [];
+        }
+        $prefix = defined('DB_PREFIX') ? (string)DB_PREFIX : '';
+        $table = $prefix . 'zenx_products_videos';
+        $exists = $db->Execute(
+            "SELECT COUNT(*) AS c FROM information_schema.TABLES"
+            . " WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '" . zen_db_input($table) . "'"
+        );
+        if ($exists->EOF || (int)$exists->fields['c'] < 1) {
+            return [];
+        }
+        $columns = [];
+        $cols = $db->Execute("SHOW COLUMNS FROM `" . str_replace('`', '', $table) . "`");
+        while (!$cols->EOF) {
+            $columns[(string)$cols->fields['Field']] = true;
+            $cols->MoveNext();
+        }
+        if (!isset($columns['products_id'])) {
+            return [];
+        }
+        $wanted = ['id', 'products_id', 'youtube_id', 'video_type', 'video_url', 'title',
+            'description', 'poster_image', 'sort_order', 'status', 'mime_type',
+            'date_added', 'upload_date', 'duration', 'duration_seconds'];
+        $select = [];
+        foreach ($wanted as $column) {
+            if (isset($columns[$column])) {
+                $select[] = '`' . $column . '`';
+            }
+        }
+        $where = 'products_id = ' . $productsId;
+        if (isset($columns['status'])) {
+            $where .= ' AND status = 1';
+        }
+        $order = isset($columns['sort_order']) ? 'sort_order, ' : '';
+        $order .= isset($columns['id']) ? 'id' : 'products_id';
+        $rows = $db->Execute(
+            'SELECT ' . implode(', ', $select) . ' FROM `' . str_replace('`', '', $table) . '`'
+            . ' WHERE ' . $where . ' ORDER BY ' . $order
+        );
+        $videos = [];
+        while (!$rows->EOF) {
+            $video = self::videoObject($rows->fields, $product);
+            if ($video !== null) {
+                $videos[] = $video;
+            }
+            $rows->MoveNext();
+        }
+        return $videos;
+    }
+
+    protected static function videoObject(array $row, array $product): ?array
+    {
+        $type = strtolower(trim((string)($row['video_type'] ?? '')));
+        $url = trim((string)($row['video_url'] ?? ''));
+        $youtubeId = trim((string)($row['youtube_id'] ?? ''));
+        if ($youtubeId === '' && $url !== '') {
+            $youtubeId = self::youtubeId($url);
+        }
+        if ($type === '' && $youtubeId !== '') {
+            $type = 'youtube';
+        }
+        $vimeoId = $type === 'vimeo' ? self::vimeoId($url) : '';
+
+        $embedUrl = '';
+        $contentUrl = '';
+        if ($type === 'youtube' && preg_match('/^[A-Za-z0-9_-]{6,20}$/', $youtubeId)) {
+            $embedUrl = 'https://www.youtube.com/embed/' . $youtubeId;
+            $contentUrl = 'https://www.youtube.com/watch?v=' . $youtubeId;
+        } elseif ($type === 'vimeo' && $vimeoId !== '') {
+            $embedUrl = 'https://player.vimeo.com/video/' . $vimeoId;
+            $contentUrl = 'https://vimeo.com/' . $vimeoId;
+        } elseif ($type === 'upload' && $url !== '') {
+            $contentUrl = preg_match('#^https?://#i', $url)
+                ? $url
+                : self::absoluteUrl('images/' . ltrim($url, '/'));
+        } elseif ($url !== '' && preg_match('#^https?://#i', $url)) {
+            // Unknown external type: keep the stored URL as the content URL.
+            $contentUrl = $url;
+        }
+        if ($embedUrl === '' && $contentUrl === '') {
+            return null;
+        }
+
+        $name = self::cleanText((string)($row['title'] ?? ''), 300);
+        if ($name === '') {
+            $name = (string)($product['name'] ?? '');
+        }
+        if ($name === '') {
+            return null;
+        }
+        $video = [
+            '@type' => 'VideoObject',
+            'name' => $name,
+            'url' => (string)($product['url'] ?? ''),
+            'about' => ['@id' => (string)($product['url'] ?? '') . '#product'],
+        ];
+        if (!empty($row['id'])) {
+            $video['@id'] = (string)($product['url'] ?? '') . '#video-' . (int)$row['id'];
+        }
+        $description = self::cleanText((string)($row['description'] ?? ''));
+        if ($description === '') {
+            $description = (string)($product['description'] ?? '');
+        }
+        if ($description !== '') {
+            $video['description'] = $description;
+        }
+
+        $thumbnail = trim((string)($row['poster_image'] ?? ''));
+        if ($thumbnail !== '') {
+            $thumbnail = preg_match('#^https?://#i', $thumbnail)
+                ? $thumbnail
+                : self::absoluteUrl('images/' . ltrim($thumbnail, '/'));
+        } elseif ($type === 'youtube' && $youtubeId !== '') {
+            $thumbnail = 'https://i.ytimg.com/vi/' . rawurlencode($youtubeId) . '/hqdefault.jpg';
+        } else {
+            $thumbnail = (string)($product['image'] ?? '');
+        }
+        if ($thumbnail !== '') {
+            $video['thumbnailUrl'] = $thumbnail;
+        }
+
+        $uploadDate = trim((string)($row['upload_date'] ?? ($row['date_added'] ?? '')));
+        if ($uploadDate !== '' && strpos($uploadDate, '0001') !== 0) {
+            $timestamp = strtotime($uploadDate);
+            if ($timestamp !== false) {
+                $video['uploadDate'] = date('c', $timestamp);
+            }
+        }
+        $duration = self::videoDuration($row['duration'] ?? ($row['duration_seconds'] ?? ''));
+        if ($duration !== '') {
+            $video['duration'] = $duration;
+        }
+        if ($embedUrl !== '') {
+            $video['embedUrl'] = $embedUrl;
+        }
+        if ($contentUrl !== '') {
+            $video['contentUrl'] = $contentUrl;
+        }
+        if ($type === 'upload' && !empty($row['mime_type'])) {
+            $video['encodingFormat'] = trim((string)$row['mime_type']);
+        }
+        $video['publisher'] = ['@id' => self::homeUrl() . '#organization'];
+        return $video;
+    }
+
+    protected static function youtubeId(string $url): string
+    {
+        if (preg_match('/^[A-Za-z0-9_-]{11}$/', $url)) {
+            return $url;
+        }
+        $parts = parse_url($url);
+        if (!$parts) {
+            return '';
+        }
+        $host = strtolower((string)($parts['host'] ?? ''));
+        $path = trim((string)($parts['path'] ?? ''), '/');
+        if (in_array($host, ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com'], true)) {
+            parse_str((string)($parts['query'] ?? ''), $query);
+            $id = (string)($query['v'] ?? '');
+            if ($id === '' && preg_match('#^(?:shorts|embed|live)/([A-Za-z0-9_-]{6,20})#', $path, $m)) {
+                $id = $m[1];
+            }
+            return preg_match('/^[A-Za-z0-9_-]{6,20}$/', $id) ? $id : '';
+        }
+        if ($host === 'youtu.be' && preg_match('#^([A-Za-z0-9_-]{6,20})#', $path, $m)) {
+            return $m[1];
+        }
+        return '';
+    }
+
+    protected static function vimeoId(string $url): string
+    {
+        $parts = parse_url($url);
+        if (!$parts) {
+            return '';
+        }
+        $host = strtolower((string)($parts['host'] ?? ''));
+        $path = trim((string)($parts['path'] ?? ''), '/');
+        if (in_array($host, ['vimeo.com', 'www.vimeo.com'], true)
+            && preg_match('#^(?:video/)?(\d{5,20})(?:/|$)#', $path, $m)) {
+            return $m[1];
+        }
+        if ($host === 'player.vimeo.com' && preg_match('#^video/(\d{5,20})#', $path, $m)) {
+            return $m[1];
+        }
+        return '';
+    }
+
+    protected static function videoDuration($value): string
+    {
+        $value = trim((string)$value);
+        if ($value === '') {
+            return '';
+        }
+        if (preg_match('/^P(?:\d+D)?(?:T(?:\d+H)?(?:\d+M)?(?:\d+(?:\.\d+)?S)?)?$/', $value)) {
+            return $value;
+        }
+        $seconds = null;
+        if (is_numeric($value)) {
+            $seconds = (int)round((float)$value);
+        } elseif (preg_match('/^(?:(\d+):)?([0-5]?\d):([0-5]\d)$/', $value, $m)) {
+            $seconds = ((int)($m[1] ?? 0) * 3600) + ((int)$m[2] * 60) + (int)$m[3];
+        }
+        if ($seconds === null || $seconds <= 0) {
+            return '';
+        }
+        $hours = intdiv($seconds, 3600);
+        $minutes = intdiv($seconds % 3600, 60);
+        $secs = $seconds % 60;
+        return 'PT' . ($hours > 0 ? $hours . 'H' : '')
+            . ($minutes > 0 ? $minutes . 'M' : '')
+            . ($secs > 0 || ($hours === 0 && $minutes === 0) ? $secs . 'S' : '');
     }
 
     /**

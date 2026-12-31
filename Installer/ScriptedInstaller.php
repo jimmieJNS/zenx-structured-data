@@ -55,6 +55,7 @@ class ScriptedInstaller extends ScriptedInstallBase
             'ZENX_SD_FAQ' => ['FAQPage Schema', '1'],
             'ZENX_SD_REVIEW' => ['Review / AggregateRating Schema', '1'],
             'ZENX_SD_WEBSITE_SEARCH' => ['WebSite SearchAction Schema', '1'],
+            'ZENX_SD_VIDEO' => ['VideoObject Schema (product videos)', '1'],
             'ZENX_SD_BUSINESS_TYPE' => ['Business Schema Type', 'LocalBusiness'],
             'ZENX_SD_BUSINESS_NAME' => ['Business Name (blank = store name)', ''],
             'ZENX_SD_STREET' => ['Street Address', ''],

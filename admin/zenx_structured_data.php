@@ -57,7 +57,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         zen_redirect(zen_href_link(FILENAME_ZENX_STRUCTURED_DATA));
     }
     foreach (['ZENX_SD_ENABLED', 'ZENX_SD_PRODUCT', 'ZENX_SD_BREADCRUMB', 'ZENX_SD_ORGANIZATION',
-                 'ZENX_SD_LOCAL_BUSINESS', 'ZENX_SD_FAQ', 'ZENX_SD_REVIEW', 'ZENX_SD_WEBSITE_SEARCH'] as $key) {
+                 'ZENX_SD_LOCAL_BUSINESS', 'ZENX_SD_FAQ', 'ZENX_SD_REVIEW', 'ZENX_SD_WEBSITE_SEARCH',
+                 'ZENX_SD_VIDEO'] as $key) {
         zenx_sd_save($key, !empty($_POST[strtolower($key)]) ? '1' : '0');
     }
     $type = (string)($_POST['zenx_sd_business_type'] ?? 'LocalBusiness');
@@ -98,7 +99,7 @@ $checked = static function (string $key) use ($val): string {
 $masterOn = $val('ZENX_SD_ENABLED', '1') === '1';
 $typesOn = 0;
 foreach (['ZENX_SD_PRODUCT', 'ZENX_SD_BREADCRUMB', 'ZENX_SD_ORGANIZATION', 'ZENX_SD_LOCAL_BUSINESS',
-             'ZENX_SD_FAQ', 'ZENX_SD_REVIEW', 'ZENX_SD_WEBSITE_SEARCH'] as $typeKey) {
+             'ZENX_SD_FAQ', 'ZENX_SD_REVIEW', 'ZENX_SD_WEBSITE_SEARCH', 'ZENX_SD_VIDEO'] as $typeKey) {
     if ($val($typeKey, '1') === '1') $typesOn++;
 }
 $faqCount = 0;
@@ -162,21 +163,22 @@ html[data-theme="dark"] .zxsd .zxsd-tab.active,body.dark .zxsd .zxsd-tab.active{
 <body>
 <?php require DIR_WS_INCLUDES . 'header.php'; ?>
 <div class="container-fluid zxsd" id="zxsdWrap">
-<h1>zenX Structured Data (Schema.org JSON-LD) <span class="zxsd-badge">v1.0.5</span></h1>
+<h1>zenX Structured Data (Schema.org JSON-LD) <span class="zxsd-badge">v1.0.6</span></h1>
 <div class="zxsd-badges">
 <span class="zxsd-badge <?php echo $masterOn ? 'on' : 'off'; ?>">Structured data <?php echo $masterOn ? 'ON' : 'off'; ?></span>
-<span class="zxsd-badge <?php echo $typesOn > 0 ? 'on' : 'off'; ?>">Schema types on: <?php echo (int)$typesOn; ?> of 7</span>
+<span class="zxsd-badge <?php echo $typesOn > 0 ? 'on' : 'off'; ?>">Schema types on: <?php echo (int)$typesOn; ?> of 8</span>
 <span class="zxsd-badge"><?php echo zenx_sd_e($val('ZENX_SD_BUSINESS_TYPE', 'LocalBusiness')); ?></span>
 <span class="zxsd-badge <?php echo $faqCount > 0 ? 'on' : 'warn'; ?>">FAQ items: <?php echo (int)$faqCount; ?></span>
 </div>
 <div class="zxsd-card">
-<p style="margin:0">Product + Offer, BreadcrumbList, Organization, LocalBusiness, FAQPage and
+<p style="margin:0">Product + Offer, VideoObject, BreadcrumbList, Organization, LocalBusiness, FAQPage and
 Review/AggregateRating markup, injected in the page head. Reviews come from
-approved store reviews only; FAQ comes from the lines on the FAQ tab — nothing is invented.
+approved store reviews only; FAQ comes from the lines on the FAQ tab; videos come
+from enabled product videos when that plugin is installed — nothing is invented.
 Blank fields are simply left out.</p>
 </div>
 <div class="alert alert-<?php echo $masterOn ? 'success' : 'info'; ?>">
-Structured data is <?php echo $masterOn ? 'ON' : 'OFF'; ?>; <?php echo (int)$typesOn; ?> of 7 schema types are on.
+Structured data is <?php echo $masterOn ? 'ON' : 'OFF'; ?>; <?php echo (int)$typesOn; ?> of 8 schema types are on.
 </div>
 
 <div class="zxsd-toolbar">
@@ -212,6 +214,7 @@ $toggles = [
     'ZENX_SD_FAQ' => ['FAQPage (pages listed below)', 'FAQ markup from the FAQ tab, on the pages listed there. Empty FAQ list = no FAQ markup.'],
     'ZENX_SD_REVIEW' => ['Review / AggregateRating (approved reviews)', 'Inside Product, from approved reviews only. Nothing is emitted when a product has no approved reviews.'],
     'ZENX_SD_WEBSITE_SEARCH' => ['WebSite SearchAction (homepage)', 'WebSite markup with site search action on the homepage.'],
+    'ZENX_SD_VIDEO' => ['VideoObject (product videos)', 'One VideoObject for each enabled product video (YouTube, Vimeo or uploaded file), using its title/poster when set. Requires the product-videos data; stores without it emit nothing. Default: On.'],
 ];
 foreach ($toggles as $key => [$label, $help]) {
     echo '<div class="zxsd-row"><div class="zxsd-label">' . zenx_sd_e($label)
@@ -305,7 +308,7 @@ foreach ($areas as $key => [$label, $help]) {
 <section class="zxsd-pane zxsd-card" id="help" role="tabpanel">
 <h2 class="zxsd-sec">Help</h2>
 <p class="zxsd-sec-help">What this emits, and how to check it.</p>
-<div class="zxsd-row"><div class="zxsd-label">What it emits<span class="zxsd-help">Product + Offer on product pages, BreadcrumbList on category/product/manufacturer pages, Organization + WebSite SearchAction + LocalBusiness on the homepage, Organization + LocalBusiness on the contact page, and FAQPage on the pages chosen on the FAQ tab.</span></div>
+<div class="zxsd-row"><div class="zxsd-label">What it emits<span class="zxsd-help">Product + Offer and one VideoObject per enabled product video on product pages, BreadcrumbList on category/product/manufacturer pages, Organization + WebSite SearchAction + LocalBusiness on the homepage, Organization + LocalBusiness on the contact page, and FAQPage on the pages chosen on the FAQ tab.</span></div>
 <div class="zxsd-field"><p style="margin:0">Schema.org JSON-LD injected in the page head. No core or template files are modified.</p></div></div>
 <div class="zxsd-row"><div class="zxsd-label">Prices in markup<span class="zxsd-help">Special price is used when active. Call-for-Price products get no Offer; MAP products advertise the MAP price, never the hidden price.</span></div>
 <div class="zxsd-field"><p style="margin:0">Call-for-Price products get no Offer. MAP products advertise the MAP price only.</p></div></div>

@@ -2,7 +2,7 @@
 
 ## Install
 1. Copy `ZenxStructuredData` into `zc_plugins/` so the plugin lives at
-   `zc_plugins/ZenxStructuredData/v1.0.5/`.
+   `zc_plugins/ZenxStructuredData/v1.0.6/`.
 2. Admin > Modules > Plugin Manager > install **zenX Structured Data**.
 3. Admin > Tools > zenX Structured Data: turn each schema type on/off
    and fill in your business name/type/address/phone/email/logo,
@@ -17,7 +17,9 @@
 
 ## What it emits
 Product + Offer (special/MAP-aware; Call-for-Price products get no
-Offer), Review/AggregateRating from approved reviews, BreadcrumbList,
+Offer), one VideoObject per enabled product video (YouTube, Vimeo, or
+uploaded file; nothing when no product-video data exists),
+Review/AggregateRating from approved reviews, BreadcrumbList,
 Organization, LocalBusiness, FAQPage, and WebSite SearchAction.
 Optional product columns (barcode, MAP fields) are used only when
 your store has them.
@@ -49,3 +51,8 @@ Manager as usual and delete the old version folder afterwards.
 
 - Direct-access guards: opening a plugin PHP file by its web address now shows "Illegal Access" instead of a server error.
 - Uninstall now removes the plugin's Configuration section once its settings are deleted (a shared section is kept while another plugin still uses it), so no empty section is left behind.
+
+## v1.0.6 (2026-12-30)
+
+- VideoObject schema for enabled product videos, with a Schema Types
+  toggle (default On). Multiple videos emit multiple VideoObjects.

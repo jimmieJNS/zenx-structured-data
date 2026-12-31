@@ -10,6 +10,11 @@ Schema.org JSON-LD for Zen Cart 2.0.0-2.2.3, injected in the page head via the
   price (special price when active), currency, availability, price validity.
   Call-for-Price products get no Offer; MAP products advertise the MAP price,
   never the hidden price.
+- **VideoObject** on product pages, one per enabled product video
+  (YouTube, Vimeo, or uploaded MP4/WebM) when product-video data is
+  present. Title/poster fall back only to the product name/image and
+  the YouTube thumbnail; upload date and duration are emitted only
+  when stored. Stores without product videos emit nothing.
 - **Review / AggregateRating** inside Product, from approved reviews only.
   Nothing is emitted when a product has no approved reviews.
 - **BreadcrumbList** on category, product, and manufacturer pages, built from
@@ -51,3 +56,9 @@ Manager as usual and delete the old version folder afterwards.
 
 - Direct-access guards: opening a plugin PHP file by its web address now shows "Illegal Access" instead of a server error.
 - Uninstall now removes the plugin's Configuration section once its settings are deleted (a shared section is kept while another plugin still uses it), so no empty section is left behind.
+
+## v1.0.6 (2026-12-30)
+
+- VideoObject schema for enabled product videos, with a Schema Types
+  toggle (default On). Multiple videos emit multiple VideoObjects.
+  Guarded when the product-videos plugin/table is absent.
